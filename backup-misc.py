@@ -35,6 +35,11 @@ SIMPLE_TYPES = {
     "blocktemplates": ("user/blocktemplates", "blocktemplate", "user"),
     "categories": ("world/categories", "category", "world"),
     "subscribergroups": ("world/subscribergroups", "subscribergroup", "world"),
+    # These four are not in the published spec, but they work (checked 2026-11-23, 2026-11-29).
+    "interactive_tables": ("world/interactive_tables", "interactive_table", "world"),
+    "campaigns": ("world/campaigns", "campaign", "world"),
+    "orgcharts": ("world/orgcharts", "orgchart", "world"),
+    "calendars": ("world/calendars", "calendar", "world"),
 }
 # The types with children: a list of parents for the world, one read per parent, then for
 # every parent a list of its children and one read per child.
@@ -55,7 +60,7 @@ ALL_TYPES = list(SIMPLE_TYPES) + list(NESTED_TYPES)
 SKIP_IF_UNCHANGED = {"categories", "secrets"}
 
 
-parser = argparse.ArgumentParser(description="Backup canvases, secrets, categories, subscriber groups, block templates, variable collections with their variables, and block folders with their blocks.")
+parser = argparse.ArgumentParser(description="Backup canvases, secrets, categories, subscriber groups, interactive tables, campaigns, org charts, calendars, block templates, variable collections with their variables, and block folders with their blocks.")
 parser.add_argument("--type", choices=ALL_TYPES, action="append", metavar="TYPE",
                     help=f"back up this type only; can be given several times (default: all of {', '.join(ALL_TYPES)})")
 parser.add_argument("--parts", action="store_true",

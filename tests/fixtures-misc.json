@@ -291,5 +291,73 @@
       "entityClass": "Subscribergroup",
       "updateDate": null
     }
+  ],
+  "interactive_tables": [
+    {
+      "id": "it111111-0000-0000-0000-000000000001",
+      "title": "Checklist",
+      "slug": null,
+      "state": "public",
+      "entityClass": "Inttable",
+      "updateDate": null,
+      "payload": "{\"options\": {\"showTitle\": true}, \"columns\": [{\"_id\": \"c1\", \"accessor\": \"c1\", \"title\": \"Task\", \"type\": \"text\"}, {\"_id\": \"c2\", \"accessor\": \"c2\", \"title\": \"Done\", \"type\": \"checkbox\"}], \"rows\": [{\"_id\": \"r1\", \"c1\": \"Pack\", \"c2\": true}]}",
+      "description": null
+    },
+    {
+      "id": "it222222-0000-0000-0000-000000000002",
+      "title": "Checklist",
+      "slug": null,
+      "state": "public",
+      "entityClass": "Inttable",
+      "updateDate": {
+        "date": "2026-11-27 02:01:27.000000"
+      },
+      "payload": "{}"
+    }
+  ],
+  "campaigns": [
+    {
+      "id": "ca111111-0000-0000-0000-000000000001",
+      "title": "Lost Hope",
+      "slug": null,
+      "state": "public",
+      "entityClass": "Campaign",
+      "updateDate": null,
+      "sessions": [
+        {
+          "id": "s1",
+          "title": "Session 1",
+          "entityClass": "Session"
+        }
+      ]
+    }
+  ],
+  "orgcharts": [
+    {
+      "id": "oc111111-0000-0000-0000-000000000001",
+      "title": "Location Tree",
+      "slug": null,
+      "state": "public",
+      "entityClass": "Orgchart",
+      "updateDate": null
+    }
+  ],
+  "calendars": [
+    {
+      "id": 4711,
+      "title": "Calendar of Boresia",
+      "slug": null,
+      "state": "public",
+      "entityClass": "Calendar",
+      "updateDate": null,
+      "months": [
+        {
+          "name": "Frost"
+        }
+      ],
+      "systemMetadata": {
+        "days": 360
+      }
+    }
   ]
 }

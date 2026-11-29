@@ -51,6 +51,10 @@ WORLD_LISTS = {
     "world/categories": "categories",
     "world/subscribergroups": "subscribergroups",
     "world/images": "images",
+    "world/interactive_tables": "interactive_tables",
+    "world/campaigns": "campaigns",
+    "world/orgcharts": "orgcharts",
+    "world/calendars": "calendars",
 }
 WORLD_READS = {
     "canvas": "canvases",
@@ -61,6 +65,10 @@ WORLD_READS = {
     "category": "categories",
     "subscribergroup": "subscribergroups",
     "image": "images",
+    "interactive_table": "interactive_tables",
+    "campaign": "campaigns",
+    "orgchart": "orgcharts",
+    "calendar": "calendars",
 }
 LIST_KEYS = ("maps", "articles", "manuscripts", "notebooks", "timelines", "histories",
              *WORLD_LISTS.values())

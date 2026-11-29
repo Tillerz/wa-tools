@@ -82,6 +82,15 @@ check "failed template not saved" 0 "$(count "$BASE/blocktemplates" 'Locked_*.js
 
 check "no --parts: no part folders" 0 "$(find "$BASE/blocktemplates" -maxdepth 1 -name '*_parts' | wc -l)"
 
+# interactive tables, campaigns, org charts, calendars (not in the published spec)
+check "interactive table list saved" 1 "$(count "$BASE/interactive_tables" 'all_interactive_tables_*.json')"
+check "2 interactive tables saved, one file each (same title: kept apart)" 2 "$(find "$BASE/interactive_tables" -maxdepth 1 -type f ! -name 'all_*' | wc -l)"
+check "the payload of a table is saved (a JSON text inside the JSON)" 1 "$(grep -l 'checkbox' "$BASE"/interactive_tables/Checklist_it111111_* | wc -l)"
+check "the date of a table with an updateDate is the date in its name" 1 "$(count "$BASE/interactive_tables" 'Checklist_it222222_2026-11-27_020127.json')"
+check "campaign saved, with the sessions it lists" 1 "$(grep -l 'Session 1' "$BASE"/campaigns/Lost\ Hope_* | wc -l)"
+check "org chart saved" 1 "$(count "$BASE/orgcharts" 'Location Tree_oc111111_*.json')"
+check "calendar with an integer id saved" 1 "$(count "$BASE/calendars" 'Calendar of Boresia_4711_*.json')"
+
 # categories and subscriber groups
 check "category list saved" 1 "$(count "$BASE/categories" 'all_categories_*.json')"
 check "3 categories saved" 3 "$(find "$BASE/categories" -maxdepth 1 -type f ! -name 'all_*' | wc -l)"
@@ -100,7 +109,7 @@ echo "--- run 3 (one type only) -------------------------------------"
 rm -rf "$OUT"
 run3=$(python3 backup-misc.py --settings tests/settings-test.cfg --type secrets)
 check "secrets saved" 1 "$(count "$BASE/secrets" 'all_secrets_*.json')"
-check "other types skipped" 0 "$(ls -d "$BASE"/canvases "$BASE"/variables "$BASE"/blocks "$BASE"/blocktemplates "$BASE"/categories "$BASE"/subscribergroups 2>/dev/null | wc -l)"
+check "other types skipped" 0 "$(ls -d "$BASE"/canvases "$BASE"/variables "$BASE"/blocks "$BASE"/blocktemplates "$BASE"/categories "$BASE"/subscribergroups "$BASE"/campaigns "$BASE"/calendars 2>/dev/null | wc -l)"
 
 echo "--- run 4 (one block template, with its parts) ---------------"
 rm -rf "$OUT"

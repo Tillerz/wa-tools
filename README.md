@@ -26,7 +26,7 @@ Run them one by one, or all at once with `backup-all.py` (see [Run all backups](
 | `backup-timelines.py` | timelines, histories (events) | `<world>/timelines/`, `<world>/histories/` | [section 5](#5-full-timeline-backup) |
 | `backup-world.py` | the world itself: settings, descriptions, CSS, `jsonMetadata` | `<world>/world/` | [section 8](#8-world-backup) |
 | `backup-images.py` | image metadata (not the image files). Needs `--max N` or `--all` | `<world>/images/` | [section 7](#7-image-metadata-backup) |
-| `backup-misc.py` | canvases, secrets, categories, subscriber groups, variable collections, variables, block folders, blocks, block templates | `<world>/canvases/`, `secrets/`, `categories/`, `subscribergroups/`, `variables/`, `blocks/`, `blocktemplates/` | [section 6](#6-misc-backup-canvases-secrets-variables) |
+| `backup-misc.py` | canvases, secrets, categories, subscriber groups, interactive tables, campaigns, org charts, calendars, variable collections, variables, block folders, blocks, block templates | `<world>/canvases/`, `secrets/`, `categories/`, `subscribergroups/`, `interactive_tables/`, `campaigns/`, `orgcharts/`, `calendars/`, `variables/`, `blocks/`, `blocktemplates/` | [section 6](#6-misc-backup-canvases-secrets-variables) |
 
 Not backed up on purpose: RPG systems and marker types. They are WA-wide catalogs, not your data. `POST /rpgsystems` returns 835 systems: in a scan
 of all of them, none has an author and none is editable by you. `POST /markertypes` returns 616 marker types (a sample of 30 had no
@@ -141,6 +141,10 @@ Which folder goes where, with `backup_folder=~/data/alana` and `work_folder=~/da
 | Block template backups | `~/data/alana/blocktemplates/` |
 | Category backups | `~/data/alana/categories/` |
 | Subscriber group backups | `~/data/alana/subscribergroups/` |
+| Interactive table backups | `~/data/alana/interactive_tables/` |
+| Campaign backups | `~/data/alana/campaigns/` |
+| Org chart backups | `~/data/alana/orgcharts/` |
+| Calendar backups | `~/data/alana/calendars/` |
 | Image metadata backups | `~/data/alana/images/` |
 | World backup | `~/data/alana/world/` |
 
@@ -492,6 +496,10 @@ What is bundled in this script:
 | `variables` | variable collections, and the variables in each collection | `POST /world/variablecollections`, `GET /variablecollection` for each, then `POST /variablecollection/variables` and `GET /variable` for each variable | `<world_name>/variables/` | 1 + collections x 2 + variables |
 | `categories` | categories (the article categories of the world) | `POST /world/categories`, then `GET /category` for each | `<world_name>/categories/` | 1 + number of categories |
 | `subscribergroups` | subscriber groups, with their subscribers | `POST /world/subscribergroups`, then `GET /subscribergroup` for each | `<world_name>/subscribergroups/` | 1 + number of groups |
+| `interactive_tables` | interactive tables (the `[itable:ID]` embed), with all rows | `POST /world/interactive_tables`, then `GET /interactive_table` for each | `<world_name>/interactive_tables/` | 1 + number of tables |
+| `campaigns` | campaigns, with the lists of their sessions, parties, notes, articles, maps ... | `POST /world/campaigns`, then `GET /campaign` for each | `<world_name>/campaigns/` | 1 + number of campaigns |
+| `orgcharts` | org charts: **the metadata only** | `POST /world/orgcharts`, then `GET /orgchart` for each | `<world_name>/orgcharts/` | 1 + number of org charts |
+| `calendars` | calendars, with their months | `POST /world/calendars`, then `GET /calendar` for each | `<world_name>/calendars/` | 1 + number of calendars |
 | `blocktemplates` | block templates (your own, the whole user, not tied to a world) | `POST /user/blocktemplates` (with the user id from `GET /identity`), then `GET /blocktemplate` for each | `<world_name>/blocktemplates/` | 2 + templates |
 | `blocks` | block folders, and the blocks in each folder | `POST /world/blockfolders`, `GET /blockfolder` for each, then `POST /blockfolder/blocks` and `GET /block` for each block | `<world_name>/blocks/` | 1 + folders x 2 + blocks |
 
@@ -509,8 +517,8 @@ usage: backup-misc.py [-h] [--type TYPE] [--parts] [--template TEMPLATE] [--full
 
 Parameters:
 
-- `--type <canvases|secrets|categories|subscribergroups|blocktemplates|variables|blocks>` back up this type only. Can be given several times.
-  Default: all seven (see the table above). The block templates are the slowest part of a full run (about 3 minutes for 183 templates).
+- `--type <canvases|secrets|categories|subscribergroups|interactive_tables|campaigns|orgcharts|calendars|blocktemplates|variables|blocks>` back up this type
+  only. Can be given several times. Default: all eleven (see the table above). The block templates are the slowest part of a full run (about 3 minutes for 183 templates).
 - `--parts` block templates only: also read **every part** of every template with `GET /blocktemplatepart`. This is **slow** (one call per
   part, about 28,000 parts for 183 templates, about 8 hours), so use it together with `--template`.
 - `--template <id or title>` block templates only: read only this one template. A part of the title is enough, as long as it matches
@@ -548,6 +556,10 @@ Folder layout:
 | `categories/<category>_<date>.json` | one category, with its `parent`, `children`, and the `articles` in it (short references) |
 | `subscribergroups/all_subscribergroups_<date>.json` | list of all subscriber groups |
 | `subscribergroups/<group>_<date>.json` | one subscriber group, with its `paidsubscribers` |
+| `interactive_tables/<table>_<date>.json` | one interactive table. Its `payload` is a JSON text (options, columns, rows) inside the JSON |
+| `campaigns/<campaign>_<date>.json` | one campaign, with references to its sessions, parties, log entries, notes, notebooks, characters, articles, images and maps |
+| `orgcharts/<chart>_<date>.json` | one org chart: title, dates, author, world |
+| `calendars/<calendar>_<date>.json` | one calendar, with its months and `systemMetadata` |
 | `blocktemplates/all_blocktemplates_<date>.json` | list of all block templates of the user |
 | `blocktemplates/<template>_<date>.json` | one block template, with its `parts` (short references), `formSchema` and `displayStructure` |
 | `blocktemplates/<template>_parts/<part>_<date>.json` | one part of a template, only with `--parts` |
@@ -560,6 +572,16 @@ Notes:
 
 - files are named `<title>_<first 8 characters of the id>`, because titles are not unique. Many variables have
   no title; those are named by the first 8 characters of the id. The key and the value are inside the file.
+- **interactive tables, campaigns, org charts and calendars are not in the published API spec**, but the calls work (found 2026-11-29; the interactive
+  tables from an unofficial spec, the others by trying the names that the spec's schema files hint at). What they give:
+  - an interactive table is complete: `payload` holds the options, the columns and every row. Column types can be `text`, `roll` and `checkbox` (the
+    cells of a checkbox column are `true` or `false`).
+  - a **campaign** has its sessions, parties, log entries, characters, notes, articles, images and maps only as short references. These can not be
+    read on their own: `GET /session`, `/party`, `/logentry` and `/character` and `POST /campaign/sessions` answer 404.
+  - an **org chart** has **no chart data**: the read gives the same 19 fields at every granularity, only title, dates, author and world. The nodes of
+    the chart are not available through the API. Only the metadata is backed up.
+  - a calendar has an integer id.
+  - `/world/characters`, `/world/prompts`, `/world/organizations`, `/world/sessions` and a few more names do not exist (404).
 - **subscriber group files contain your subscribers:** `paidsubscribers` lists them by name (`title`) and profile link, no email address.
   Keep that in mind when you share or publish a backup folder.
 - **block templates belong to your user, not to a world** (like notebooks, but a template has no `world` field, so there is no
@@ -1085,6 +1107,9 @@ What changed in these scripts, most recent first. Useful when you update your ow
   the single read (checked on 3,657 images, 96 categories, 10 secrets). A repeated `backup-images.py --all` takes 1 minute instead of 62, categories and
   secrets 1 second instead of 105. `--full` (also in `backup-all.py`) reads everything again. Types without dates in their lists are always read.
 - **New: `backup-all.py`** runs all the backup scripts one after the other and prints a summary. See [Run all backups](#run-all-backups).
+- **New: interactive tables, campaigns, org charts and calendars** in `backup-misc.py`. They are not in the published API spec (the tables come from an
+  unofficial spec, the other three were found by trying names). A calendar has an integer id, an org chart has no chart data, the children of a
+  campaign can not be read on their own.
 - **New: `--parts` and `--template` for the block templates** (`backup-misc.py`). `--parts` reads every part of the templates, `--template` picks one
   template. `BackupRun.backup_children` got the options `pick` and `on_read` for it.
 - **New: block templates** in `backup-misc.py` (`--type blocktemplates`). `BackupRun.user_id()` reads the user id for the lists that

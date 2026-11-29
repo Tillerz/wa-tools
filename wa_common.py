@@ -145,6 +145,10 @@ def world_paths(world_name, root_folder=None, work_folder=None, backup_folder=No
         "images": root / "images",
         "world": root / "world",
         "subscribergroups": root / "subscribergroups",
+        "interactive_tables": root / "interactive_tables",
+        "campaigns": root / "campaigns",
+        "orgcharts": root / "orgcharts",
+        "calendars": root / "calendars",
         "histories": root / "histories",
     }
 
