@@ -5,12 +5,28 @@
 > [!IMPORTANT]
 > **You need access to the World Anvil API first.** Every call to the World Anvil API needs two keys, and one of them is not available to everyone:
 >
-> 1. **Application key** (`x_application_key`): World Anvil only supplies it to people who build their own applications. **You have to request
->    it from World Anvil and get it granted before these tools can work.**
+> 1. **Application key** (`x_application_key`): World Anvil only supplies it to people who build their own applications. **You have to request it from World Anvil and get it granted before these tools can work.**
 > 2. **User authentication token** (`x_auth_token`): you create it yourself on your [User API Tokens page](https://www.worldanvil.com/api/auth/key).
 >
-> Without both, the API answers `401 Unauthorized`. Put both into `settings.cfg` (see [Configuration](#configuration)) and never publish them: git
-> ignores `settings.cfg` on purpose. More in the [World Anvil API documentation](https://www.worldanvil.com/api/external/boromir/documentation).
+> Without both, the API answers `401 Unauthorized`. Put both into `settings.cfg` (see [Configuration](#configuration)) and never publish them: git ignores `settings.cfg` on purpose. More in the [World Anvil API documentation](https://www.worldanvil.com/api/external/boromir/documentation).
+
+> [!WARNING]
+> **Not everything is backed up completely.** The World Anvil API does not deliver all data. The website uses an internal API that no API key can reach, so these tools can not back up some things at all, or only in part:
+>
+> - **Image files:** only the metadata and the `url` of the file are saved, not the pictures themselves.
+> - **Org charts:** only title, dates, author and world. The chart itself (its nodes) is not delivered at any granularity.
+> - **Campaigns:** the sessions, parties, log entries and characters are only short references (id and title) inside the campaign. Their content can not be read.
+> - **Manuscript bookmarks:** not backed up. The API answers with an error (a bug on the World Anvil side).
+> - **Chronicles:** not backed up. The API gives only metadata, no content.
+> - **Block template parts:** by default only as short references, together with the `formSchema` of the template. The details of each part need `backup-misc.py --parts`, which takes hours for many templates.
+> - **Notebooks:** only the notebooks of the configured world. Notebooks of other worlds, or without a world, are skipped.
+> - **Blocks that are in no block folder:** they would be missed, because the API has no call that lists all blocks of a world.
+> - **RPG systems and marker types:** not backed up on purpose. They are catalogs of World Anvil, not your data.
+> - **Anything that has no public endpoint:** if the website shows it but the API does not, it is not backed up. More endpoints may exist that are not published (four were found by trying names).
+>
+> **Can be out of date between full runs:** images, categories and secrets are not read again when their date in the list did not change. A change without a new date is only found with `--full`.
+>
+> Details: the notes of each backup below, and [Known problems of the WA API](#known-problems-of-the-wa-api).
 
 ## Overview
 
@@ -28,9 +44,7 @@ Run them one by one, or all at once with `backup-all.py` (see [Run all backups](
 | `backup-images.py` | image metadata (not the image files). Needs `--max N` or `--all` | `<world>/images/` | [section 7](#7-image-metadata-backup) |
 | `backup-misc.py` | canvases, secrets, categories, subscriber groups, interactive tables, campaigns, org charts, calendars, variable collections, variables, block folders, blocks, block templates | `<world>/canvases/`, `secrets/`, `categories/`, `subscribergroups/`, `interactive_tables/`, `campaigns/`, `orgcharts/`, `calendars/`, `variables/`, `blocks/`, `blocktemplates/` | [section 6](#6-misc-backup-canvases-secrets-variables) |
 
-Not backed up on purpose: RPG systems and marker types. They are WA-wide catalogs, not your data. `POST /rpgsystems` returns 835 systems: in a scan
-of all of them, none has an author and none is editable by you. `POST /markertypes` returns 616 marker types (a sample of 30 had no
-owner either). The RPG system list ignores `limit` and `offset` (the spec has no paging for it).
+Not backed up on purpose: RPG systems and marker types. They are WA-wide catalogs, not your data. `POST /rpgsystems` returns 835 systems: in a scan of all of them, none has an author and none is editable by you. `POST /markertypes` returns 616 marker types (a sample of 30 had no owner either). The RPG system list ignores `limit` and `offset` (the spec has no paging for it).
 Not backed up: the image files themselves (the API cannot give them, `backup-images.py` saves the metadata and the `url`).
 Not backed up because WA does not allow it: manuscript bookmarks (WA answers with an error).
 Not backed up on purpose: chronicles (metadata only).
@@ -57,14 +71,10 @@ table at the end. A step that fails does not stop the others.
 usage: backup-all.py [-h] [--only STEPS] [--skip STEPS] [--images N|all] [--full] [--settings FILE]
 ```
 
-- The steps, in this order: `world`, `articles`, `maps`, `manuscripts`, `notebooks`, `timelines`, `misc` (all of `backup-misc.py`), and
-  `images`.
+- The steps, in this order: `world`, `articles`, `maps`, `manuscripts`, `notebooks`, `timelines`, `misc` (all of `backup-misc.py`), and `images`.
 - `--only world,articles` runs only these steps, `--skip maps` leaves a step out.
-- **`images` is not part of a normal run.** Add `--images 50` (the first 50 images) or `--images all`. Every image is one call, so the
-  **first** run of `--images all` takes about an hour for 3,657 images. After that an image is only read again when its date in the list changed,
-  so a run takes about a minute.
-- `--full` reads everything again, also what the list says did not change: images, categories and secrets (`--full` of those scripts), and
-  the markers of the maps (`--force` of the maps backup). Use it now and then, for example once a month.
+- **`images` is not part of a normal run.** Add `--images 50` (the first 50 images) or `--images all`. Every image is one call, so the **first** run of `--images all` takes about an hour for 3,657 images. After that an image is only read again when its date in the list changed, so a run takes about a minute.
+- `--full` reads everything again, also what the list says did not change: images, categories and secrets (`--full` of those scripts), and the markers of the maps (`--force` of the maps backup). Use it now and then, for example once a month.
 - `--settings <file>` is passed to every script.
 - `backup-misc.py --parts` (every part of the block templates) is not run by it, it takes hours.
 - Exit code: `0` all fine, `1` at least one step failed, `3` all steps ran, but some API calls failed, so a backup is incomplete. Useful for cron.
@@ -111,12 +121,8 @@ The scripts read `settings.cfg` from the folder of the scripts.
 
 The data goes to two places:
 
-- the **backup folder**: everything the backup scripts download: the articles (`articles/`), maps, manuscripts, ..., the world, and
-  the list of articles (`all_articles.json`). Set it with `backup_folder`, the exact folder, for example `~/data/alana`. If it is empty,
-  the data goes to `data/<world_name>/` next to the scripts (git ignores `data/`).
-- the **work folder**: the working data of the article flow: `edit` (extracted fields), `deploy` (payloads) and `text-export`. Set it
-  with `work_folder` (the exact folder, for example `~/data/alana.work`). If it is empty, the work data is in the backup folder,
-  as before. The backups, the article backups too, always stay in the backup folder.
+- the **backup folder**: everything the backup scripts download: the articles (`articles/`), maps, manuscripts, ..., the world, and the list of articles (`all_articles.json`). Set it with `backup_folder`, the exact folder, for example `~/data/alana`. If it is empty, the data goes to `data/<world_name>/` next to the scripts (git ignores `data/`).
+- the **work folder**: the working data of the article flow: `edit` (extracted fields), `deploy` (payloads) and `text-export`. Set it with `work_folder` (the exact folder, for example `~/data/alana.work`). If it is empty, the work data is in the backup folder, as before. The backups, the article backups too, always stay in the backup folder.
 
 Why two places: you can keep what you edit apart from what you back up, for example to back up or sync only the backup folder.
 
@@ -151,8 +157,7 @@ Which folder goes where, with `backup_folder=~/data/alana` and `work_folder=~/da
 
 ## File names and safety
 
-Titles, slugs, ids and dates come from the API, and anybody who can write in a world can choose them. They may hold anything, for example
-`../../etc/x`. The scripts clean them before they become part of a path:
+Titles, slugs, ids and dates come from the API, and anybody who can write in a world can choose them. They may hold anything, for example `../../etc/x`. The scripts clean them before they become part of a path:
 
 | In a name | What happens |
 |---|---|
@@ -171,12 +176,9 @@ More protection:
 
 - the date in a file name is only used in the form `2026-01-10_081500`. Anything else is replaced by the time of the run.
 - the id part of a name is cleaned too, and ids in URLs are encoded.
-- before a backup file is written, a last check makes sure that it lands **directly in its folder**. Otherwise it is not saved, and a warning is
-  shown (and counted as a failed call).
-- an article whose slug or update date is not usable as a file name is not saved, and the run says so. `extract.py` makes its folder from the
-  cleaned slug.
-- `tests/test-hostile.sh` runs the backups against a fake API that answers with names made to escape (`../../x`, `..`, backslash paths, a path as
-  the id or the date, shell commands, invisible characters, 400 characters) and checks that every file lands in its folder.
+- before a backup file is written, a last check makes sure that it lands **directly in its folder**. Otherwise it is not saved, and a warning is shown (and counted as a failed call).
+- an article whose slug or update date is not usable as a file name is not saved, and the run says so. `extract.py` makes its folder from the cleaned slug.
+- `tests/test-hostile.sh` runs the backups against a fake API that answers with names made to escape (`../../x`, `..`, backslash paths, a path as the id or the date, shell commands, invisible characters, 400 characters) and checks that every file lands in its folder.
 
 Not covered: `prepare.py`, `deploy.py` and `extract.py` also read names from local files and from the command line. Those are yours, not the
 API's. In the example `find.py ... | xargs -I{} ...` (section Find Articles), GNU `xargs` reads quotes in its input; `xargs` starts no shell, so
@@ -231,17 +233,10 @@ usage: backup-maps.py [-h] [--map MAP] [--no-marker-details] [--force]
 
 Parameters:
 
-- `--map <uuid or title>` back up one map only. Maps have no slug in the API, so
-  give the map uuid (the last part of the map URL) or its title. A part of the
-  title is enough, as long as it matches only one map; if it matches several, the
-  script lists them and stops.
-- `--no-marker-details` skip the `GET /marker` call for every single marker; the
-  marker lists are still saved. Use this for a fast run, the marker detail calls
-  are by far the slowest part.
-- `--force` fetch marker details again even when the saved version already
-  matches the marker's last update date
-- `--settings <file>` use another settings file, for a second world or for the
-  test setup.
+- `--map <uuid or title>` back up one map only. Maps have no slug in the API, so give the map uuid (the last part of the map URL) or its title. A part of the title is enough, as long as it matches only one map; if it matches several, the script lists them and stops.
+- `--no-marker-details` skip the `GET /marker` call for every single marker; the marker lists are still saved. Use this for a fast run, the marker detail calls are by far the slowest part.
+- `--force` fetch marker details again even when the saved version already matches the marker's last update date
+- `--settings <file>` use another settings file, for a second world or for the test setup.
 
 Examples:
 
@@ -275,25 +270,15 @@ Folder layout per map:
 
 Notes:
 
-- `<date>` is the entity's last update date if the API returns one, otherwise the
-  start time of the run
-- a new version file is only written when the content really changed, so repeated
-  runs do not fill the folders
+- `<date>` is the entity's last update date if the API returns one, otherwise the start time of the run
+- a new version file is only written when the content really changed, so repeated runs do not fill the folders
 - markers that are in a marker group and in the map marker list are fetched only once
-- there is no API call for single layer details, so the files in `layers/` hold the
-  entries of the layer list
-- all list calls are paged with 50 entries per page; a short page does not end the
-  list, the script keeps asking until a page is empty or brings nothing new
-- one failed API call (for example a 403 on a map you cannot read) only skips that
-  one call; the rest of the map is still saved, and all failures are listed at the end
-- `POST /map/markers` answers 403 `access_denied` for some maps, **also for the owner** (3 of 44 maps). The read of the map has the markers of
-  the map in its field `markers` as well, so the script uses that when the list is denied. If the field is missing, the map has no markers. Before
-  this, 4 markers of those maps were not backed up, and the empty list was saved as if the map had no markers.
-- **a map backup is slow because the API has no last-changed date for most markers.** Only 239 of 1,423 markers have an `updateDate` in the list, 9 of 44 maps
-  have one, layers and marker groups have none. So the script reads every marker without a date again on every run, and compares the content (about 1,200
-  calls, 20 minutes). It writes a new file only when the content changed. See `api-docs/wa-api-issues.md` (kept local) for the request to WA.
-- requests are limited to 5 per 5 seconds, same as the article backup. Change it
-  with `rate_limit_calls` and `rate_limit_seconds` in `settings.cfg`.
+- there is no API call for single layer details, so the files in `layers/` hold the entries of the layer list
+- all list calls are paged with 50 entries per page; a short page does not end the list, the script keeps asking until a page is empty or brings nothing new
+- one failed API call (for example a 403 on a map you cannot read) only skips that one call; the rest of the map is still saved, and all failures are listed at the end
+- `POST /map/markers` answers 403 `access_denied` for some maps, **also for the owner** (3 of 44 maps). The read of the map has the markers of the map in its field `markers` as well, so the script uses that when the list is denied. If the field is missing, the map has no markers. Before this, 4 markers of those maps were not backed up, and the empty list was saved as if the map had no markers.
+- **a map backup is slow because the API has no last-changed date for most markers.** Only 239 of 1,423 markers have an `updateDate` in the list, 9 of 44 maps have one, layers and marker groups have none. So the script reads every marker without a date again on every run, and compares the content (about 1,200 calls, 20 minutes). It writes a new file only when the content changed. See `api-docs/wa-api-issues.md` (kept local) for the request to WA.
+- requests are limited to 5 per 5 seconds, same as the article backup. Change it with `rate_limit_calls` and `rate_limit_seconds` in `settings.cfg`.
 - a run always refreshes `maps/all_maps_<date>.json`, also with `--map`
 
 
@@ -317,11 +302,8 @@ usage: backup-manuscripts.py [-h] [--manuscript MANUSCRIPT] [--settings FILE]
 
 Parameters:
 
-- `--manuscript <uuid, slug or title>` back up one manuscript only. A part of the
-  title is enough, as long as it matches only one manuscript; if it matches several,
-  the script lists them and stops.
-- `--settings <file>` use another settings file, for a second world or for the
-  test setup.
+- `--manuscript <uuid, slug or title>` back up one manuscript only. A part of the title is enough, as long as it matches only one manuscript; if it matches several, the script lists them and stops.
+- `--settings <file>` use another settings file, for a second world or for the test setup.
 
 Examples:
 
@@ -352,19 +334,11 @@ Folder layout per manuscript (`<ms>` is the manuscript slug):
 
 Notes:
 
-- versions, parts, stats and plots are named `<title>_<first 8 characters of the id>`.
-  Titles are not unique (a manuscript can have several parts with the same title), the
-  id part keeps the file name the same between runs.
-- parts have no update date in the API, so `<date>` is the start time of the run, and
-  the script reads every part on every run. A new version file is only written when the
-  content really changed.
-- the list calls only return short entries, so every label, tag, version, part, stat,
-  plot and beat is read again with its own call. A run takes about 1 second per call.
-- **manuscript bookmarks are not backed up.** World Anvil answers with error 422 for
-  `POST /manuscript/manuscript_bookmarks` (checked 2026-11-23): their database query is
-  broken. Parts of a manuscript cannot be listed by manuscript either, only by version.
-- one failed API call only skips that one call; the rest is still saved, and all
-  failures are listed at the end. A failed list is never saved as an empty list.
+- versions, parts, stats and plots are named `<title>_<first 8 characters of the id>`. Titles are not unique (a manuscript can have several parts with the same title), the id part keeps the file name the same between runs.
+- parts have no update date in the API, so `<date>` is the start time of the run, and the script reads every part on every run. A new version file is only written when the content really changed.
+- the list calls only return short entries, so every label, tag, version, part, stat, plot and beat is read again with its own call. A run takes about 1 second per call.
+- **manuscript bookmarks are not backed up.** World Anvil answers with error 422 for `POST /manuscript/manuscript_bookmarks` (checked 2026-11-23): their database query is broken. Parts of a manuscript cannot be listed by manuscript either, only by version.
+- one failed API call only skips that one call; the rest is still saved, and all failures are listed at the end. A failed list is never saved as an empty list.
 - requests are limited like in the other backups (`rate_limit_calls`, `rate_limit_seconds`).
 
 
@@ -388,11 +362,8 @@ usage: backup-notebooks.py [-h] [--notebook NOTEBOOK] [--settings FILE]
 
 Parameters:
 
-- `--notebook <uuid or title>` back up one notebook only. A part of the title is
-  enough, as long as it matches only one notebook. A notebook picked this way is
-  saved even if it belongs to another world.
-- `--settings <file>` use another settings file, for a second world or for the
-  test setup.
+- `--notebook <uuid or title>` back up one notebook only. A part of the title is enough, as long as it matches only one notebook. A notebook picked this way is saved even if it belongs to another world.
+- `--settings <file>` use another settings file, for a second world or for the test setup.
 
 Folder layout per notebook:
 
@@ -407,21 +378,11 @@ Folder layout per notebook:
 
 Notes:
 
-- **notebooks belong to your user, not to a world.** The script reads all your
-  notebooks, then reads each one and keeps only those whose `world` is the world in
-  `settings.cfg`. It prints the others as skipped.
-- the documented call `POST /world/notebooks` does not work (the WA spec says so). The
-  script uses `POST /user/notebooks`, the call WA announced as its replacement. It is
-  not in the spec yet, but it works (checked 2026-11-23). It needs your user id, which
-  the script reads with `GET /identity`.
-- files are named `<title>_<first 8 characters of the id>`, because titles are not
-  unique. Notebooks, sections and many notes have no update date, so `<date>` is the
-  start time of the run for those; notes with an update date use that date. A new
-  version file is only written when the content really changed.
-- the list calls only return short entries, so every section and note is read again
-  with its own call.
-- one failed API call only skips that one call; the rest is still saved, and all
-  failures are listed at the end. A failed list is never saved as an empty list.
+- **notebooks belong to your user, not to a world.** The script reads all your notebooks, then reads each one and keeps only those whose `world` is the world in `settings.cfg`. It prints the others as skipped.
+- the documented call `POST /world/notebooks` does not work (the WA spec says so). The script uses `POST /user/notebooks`, the call WA announced as its replacement. It is not in the spec yet, but it works (checked 2026-11-23). It needs your user id, which the script reads with `GET /identity`.
+- files are named `<title>_<first 8 characters of the id>`, because titles are not unique. Notebooks, sections and many notes have no update date, so `<date>` is the start time of the run for those; notes with an update date use that date. A new version file is only written when the content really changed.
+- the list calls only return short entries, so every section and note is read again with its own call.
+- one failed API call only skips that one call; the rest is still saved, and all failures are listed at the end. A failed list is never saved as an empty list.
 - requests are limited like in the other backups (`rate_limit_calls`, `rate_limit_seconds`).
 
 
@@ -445,8 +406,7 @@ usage: backup-timelines.py [-h] [--settings FILE]
 
 Parameters:
 
-- `--settings <file>` use another settings file, for a second world or for the
-  test setup.
+- `--settings <file>` use another settings file, for a second world or for the test setup.
 
 Folder layout:
 
@@ -460,17 +420,11 @@ Folder layout:
 Notes:
 
 - a history is named `<title>_<first 8 characters of the id>`, because titles are not unique.
-- histories belong to the world, not to a timeline. Each history lists its timelines in
-  the field `timelines`.
-- the timeline list only has short entries, so every timeline is read with its own call. The
-  history list already holds the full data of every history (checked: identical to
-  `GET /history`), so histories need no extra calls. A run takes a few seconds.
-- `<date>` is the entity's last update date if the API returns one, otherwise the start
-  time of the run. A new version file is only written when the content really changed.
-- chronicles are not backed up. WA left them out of its API spec, and `GET /chronicle`
-  only returns metadata.
-- one failed API call only skips that one call; the rest is still saved, and all
-  failures are listed at the end. A failed list is never saved as an empty list.
+- histories belong to the world, not to a timeline. Each history lists its timelines in the field `timelines`.
+- the timeline list only has short entries, so every timeline is read with its own call. The history list already holds the full data of every history (checked: identical to `GET /history`), so histories need no extra calls. A run takes a few seconds.
+- `<date>` is the entity's last update date if the API returns one, otherwise the start time of the run. A new version file is only written when the content really changed.
+- chronicles are not backed up. WA left them out of its API spec, and `GET /chronicle` only returns metadata.
+- one failed API call only skips that one call; the rest is still saved, and all failures are listed at the end. A failed list is never saved as an empty list.
 - requests are limited like in the other backups (`rate_limit_calls`, `rate_limit_seconds`).
 
 
@@ -483,8 +437,7 @@ Script:
 
 Purpose:
 
-- one script for the smaller data types that follow one pattern: a list call for the world, then one read call for every entry
-  (and for some types: a list of children below every entry, then one read call for every child)
+- one script for the smaller data types that follow one pattern: a list call for the world, then one read call for every entry (and for some types: a list of children below every entry, then one read call for every child)
 - fetches them via WA API, with granularity 2
 
 What is bundled in this script:
@@ -517,16 +470,10 @@ usage: backup-misc.py [-h] [--type TYPE] [--parts] [--template TEMPLATE] [--full
 
 Parameters:
 
-- `--type <canvases|secrets|categories|subscribergroups|interactive_tables|campaigns|orgcharts|calendars|blocktemplates|variables|blocks>` back up this type
-  only. Can be given several times. Default: all eleven (see the table above). The block templates are the slowest part of a full run (about 3 minutes for 183 templates).
-- `--parts` block templates only: also read **every part** of every template with `GET /blocktemplatepart`. This is **slow** (one call per
-  part, about 28,000 parts for 183 templates, about 8 hours), so use it together with `--template`.
-- `--template <id or title>` block templates only: read only this one template. A part of the title is enough, as long as it matches
-  only one template; if it matches several, the script lists them and stops. It implies `--type blocktemplates`. The list of all
-  templates is still saved. An id is a number, for example `2652`.
-- `--full` read every entry again. Without it, **categories and secrets** are not read again when the date in the list is the one of the
-  saved file (checked on all 96 categories and 10 secrets: the date in the list is always the date of the single read). The other types
-  have no dates in their lists, so they are always read. An entity that changes without a new date is not noticed in a run without `--full`.
+- `--type <canvases|secrets|categories|subscribergroups|interactive_tables|campaigns|orgcharts|calendars|blocktemplates|variables|blocks>` back up this type only. Can be given several times. Default: all eleven (see the table above). The block templates are the slowest part of a full run (about 3 minutes for 183 templates).
+- `--parts` block templates only: also read **every part** of every template with `GET /blocktemplatepart`. This is **slow** (one call per part, about 28,000 parts for 183 templates, about 8 hours), so use it together with `--template`.
+- `--template <id or title>` block templates only: read only this one template. A part of the title is enough, as long as it matches only one template; if it matches several, the script lists them and stops. It implies `--type blocktemplates`. The list of all templates is still saved. An id is a number, for example `2652`.
+- `--full` read every entry again. Without it, **categories and secrets** are not read again when the date in the list is the one of the saved file (checked on all 96 categories and 10 secrets: the date in the list is always the date of the single read). The other types have no dates in their lists, so they are always read. An entity that changes without a new date is not noticed in a run without `--full`.
 - `--settings <file>` use another settings file, for a second world or for the
   test setup.
 
@@ -570,43 +517,22 @@ Folder layout:
 
 Notes:
 
-- files are named `<title>_<first 8 characters of the id>`, because titles are not unique. Many variables have
-  no title; those are named by the first 8 characters of the id. The key and the value are inside the file.
-- **interactive tables, campaigns, org charts and calendars are not in the published API spec**, but the calls work (found 2026-11-29; the interactive
-  tables from an unofficial spec, the others by trying the names that the spec's schema files hint at). What they give:
-  - an interactive table is complete: `payload` holds the options, the columns and every row. Column types can be `text`, `roll` and `checkbox` (the
-    cells of a checkbox column are `true` or `false`).
-  - a **campaign** has its sessions, parties, log entries, characters, notes, articles, images and maps only as short references. These can not be
-    read on their own: `GET /session`, `/party`, `/logentry` and `/character` and `POST /campaign/sessions` answer 404.
-  - an **org chart** has **no chart data**: the read gives the same 19 fields at every granularity, only title, dates, author and world. The nodes of
-    the chart are not available through the API. Only the metadata is backed up.
+- files are named `<title>_<first 8 characters of the id>`, because titles are not unique. Many variables have no title; those are named by the first 8 characters of the id. The key and the value are inside the file.
+- **interactive tables, campaigns, org charts and calendars are not in the published API spec**, but the calls work (found 2026-11-29; the interactive tables from an unofficial spec, the others by trying the names that the spec's schema files hint at). What they give:
+  - an interactive table is complete: `payload` holds the options, the columns and every row. Column types can be `text`, `roll` and `checkbox` (the cells of a checkbox column are `true` or `false`).
+  - a **campaign** has its sessions, parties, log entries, characters, notes, articles, images and maps only as short references. These can not be read on their own: `GET /session`, `/party`, `/logentry` and `/character` and `POST /campaign/sessions` answer 404.
+  - an **org chart** has **no chart data**: the read gives the same 19 fields at every granularity, only title, dates, author and world. The nodes of the chart are not available through the API. Only the metadata is backed up.
   - a calendar has an integer id.
   - `/world/characters`, `/world/prompts`, `/world/organizations`, `/world/sessions` and a few more names do not exist (404).
-- **subscriber group files contain your subscribers:** `paidsubscribers` lists them by name (`title`) and profile link, no email address.
-  Keep that in mind when you share or publish a backup folder.
-- **block templates belong to your user, not to a world** (like notebooks, but a template has no `world` field, so there is no
-  filter). They are saved in the folder of the configured world. With several worlds, each world folder gets all templates.
-- a block template is saved from `GET /blocktemplate`, which holds the structure (`formSchema`, `displayStructure`) and the
-  parts as short references. By default the parts are not read one by one: `POST /blocktemplate/blocktemplateparts` always fails (WA bug),
-  and `GET /blocktemplatepart` for every part would be about 28,000 calls (about 8 hours) for 183 templates. Most fields of a part
-  (type, label, placeholder, description, rows, options) are also in the template's `formSchema`, but **not** the order of the parts
-  (`position`, set in every part), `trackable`, and the part ids. If you need them, use `--parts --template <id>`: the parts go to
-  `blocktemplates/<template>_parts/<part>_<date>.json`. Tried on the template with 98 parts: 98 files in 1m41s.
-- block and block folder ids are integers, not uuids (as the spec says). The file names use them as they are,
-  for example `Characters_22629`.
-- the API has no call that lists all blocks of a world. Blocks are listed per block folder, so a block that is in no
-  block folder would be missed (there is none in the test world).
-- all list calls return only short entries, so every entry is read with its own call. Your world has 95 variables, so
-  a full run takes about 2 minutes.
-- `<date>` is the entity's last update date if the API returns one, otherwise the start
-  time of the run. A new version file is only written when the content really changed.
-  Every entity carries small copies of other entities (its world, its map, ...), and the update date of such a copy changes whenever
-  anything in that other entity is edited. Only the entity's own update date counts when the script decides if something changed; the
-  update date of anything inside it is ignored (all backup scripts do this, except the article backup).
-- the WA spec writes the variable collection paths with an underscore (`/variable_collection`). The real API has none:
-  `/variablecollection` and `/variablecollection/variables`. The script uses the real ones.
-- one failed API call only skips that one call; the rest is still saved, and all
-  failures are listed at the end. A failed list is never saved as an empty list.
+- **subscriber group files contain your subscribers:** `paidsubscribers` lists them by name (`title`) and profile link, no email address. Keep that in mind when you share or publish a backup folder.
+- **block templates belong to your user, not to a world** (like notebooks, but a template has no `world` field, so there is no filter). They are saved in the folder of the configured world. With several worlds, each world folder gets all templates.
+- a block template is saved from `GET /blocktemplate`, which holds the structure (`formSchema`, `displayStructure`) and the parts as short references. By default the parts are not read one by one: `POST /blocktemplate/blocktemplateparts` always fails (WA bug), and `GET /blocktemplatepart` for every part would be about 28,000 calls (about 8 hours) for 183 templates. Most fields of a part (type, label, placeholder, description, rows, options) are also in the template's `formSchema`, but **not** the order of the parts (`position`, set in every part), `trackable`, and the part ids. If you need them, use `--parts --template <id>`: the parts go to `blocktemplates/<template>_parts/<part>_<date>.json`. Tried on the template with 98 parts: 98 files in 1m41s.
+- block and block folder ids are integers, not uuids (as the spec says). The file names use them as they are, for example `Characters_22629`.
+- the API has no call that lists all blocks of a world. Blocks are listed per block folder, so a block that is in no block folder would be missed (there is none in the test world).
+- all list calls return only short entries, so every entry is read with its own call. Your world has 95 variables, so a full run takes about 2 minutes.
+- `<date>` is the entity's last update date if the API returns one, otherwise the start time of the run. A new version file is only written when the content really changed. Every entity carries small copies of other entities (its world, its map, ...), and the update date of such a copy changes whenever anything in that other entity is edited. Only the entity's own update date counts when the script decides if something changed; the update date of anything inside it is ignored (all backup scripts do this, except the article backup).
+- the WA spec writes the variable collection paths with an underscore (`/variable_collection`). The real API has none: `/variablecollection` and `/variablecollection/variables`. The script uses the real ones.
+- one failed API call only skips that one call; the rest is still saved, and all failures are listed at the end. A failed list is never saved as an empty list.
 - requests are limited like in the other backups (`rate_limit_calls`, `rate_limit_seconds`).
 
 
@@ -619,14 +545,10 @@ Script:
 
 Purpose:
 
-- fetches the **metadata** of the images of the world via WA API, with granularity 2: title, size, width, height, file name,
-  extension, `url`, the articles that use the image, galleries, credits
-- **it does not save the image files.** The API cannot upload or download them (the spec says so). Every JSON file has the
-  `url` of the file on the WA server.
+- fetches the **metadata** of the images of the world via WA API, with granularity 2: title, size, width, height, file name, extension, `url`, the articles that use the image, galleries, credits
+- **it does not save the image files.** The API cannot upload or download them (the spec says so). Every JSON file has the `url` of the file on the WA server.
 - stores them in `<world_name>/images/`
-- it is a separate script, and it **does nothing without `--max` or `--all`.** A world can have thousands of images, and every
-  image is one read call (the list entries are thin). At 5 calls per 5 seconds, 1,000 images take about 17 minutes. That is only the first run:
-  images that did not change are not read again.
+- it is a separate script, and it **does nothing without `--max` or `--all`.** A world can have thousands of images, and every image is one read call (the list entries are thin). At 5 calls per 5 seconds, 1,000 images take about 17 minutes. That is only the first run: images that did not change are not read again.
 
 Usage:
 
@@ -637,12 +559,9 @@ usage: backup-images.py [-h] (--max N | --all) [--full] [--settings FILE]
 Parameters:
 
 - `--max <N>` back up the first N images only. Use this to try it: `--max 50` makes 1 list call and 50 read calls.
-- `--all` back up all images: 1 list call per 50 images, and 1 read call per image **that is new or changed**. The list has the update date of
-  every image. An image whose date is already in a saved file is not read again. The first run reads all (about an hour for 3,657 images), the
-  next runs only the list (about a minute).
+- `--all` back up all images: 1 list call per 50 images, and 1 read call per image **that is new or changed**. The list has the update date of every image. An image whose date is already in a saved file is not read again. The first run reads all (about an hour for 3,657 images), the next runs only the list (about a minute).
 - `--full` read every image again, also the unchanged ones (about an hour). Use it now and then.
-- `--settings <file>` use another settings file, for a second world or for the
-  test setup.
+- `--settings <file>` use another settings file, for a second world or for the test setup.
 
 Examples:
 
@@ -680,9 +599,7 @@ Script:
 
 Purpose:
 
-- fetches the world itself via `GET /world` (granularity 2) and saves it as JSON: its settings, the descriptions, the
-  homepage texts, the display settings, `displayCss`, `displayPanelCss`, `descriptionParsed`, `jsonMetadata`, `metaTitle`,
-  `metaDescription` and the rest (138 fields)
+- fetches the world itself via `GET /world` (granularity 2) and saves it as JSON: its settings, the descriptions, the homepage texts, the display settings, `displayCss`, `displayPanelCss`, `descriptionParsed`, `jsonMetadata`, `metaTitle`, `metaDescription` and the rest (138 fields)
 - the long texts are also saved as files of their own, so you can read and diff them
 - it is one call, and it takes a second
 
@@ -694,8 +611,7 @@ usage: backup-world.py [-h] [--settings FILE]
 
 Parameters:
 
-- `--settings <file>` use another settings file, for a second world or for the
-  test setup.
+- `--settings <file>` use another settings file, for a second world or for the test setup.
 
 Folder layout:
 
@@ -709,15 +625,10 @@ Folder layout:
 
 Notes:
 
-- the files in `latest/` are always the current state, they are rewritten when the text changed. The history is in the
-  versioned `world_<date>.json` files, which hold the same texts. A field that is empty gets no file.
-- a new `world_<date>.json` is only written when something changed. These do not count as a change: the world's `updateDate`
-  (it changes whenever anything in the world is edited) and the statistics (`countFollowers`, `countComments`,
-  `countArticles`, `countArticleLikes`, `countMaps`, `countTimelines`) and the page view counter `views`. The file keeps them, it just does not get a new
-  version because of them alone.
+- the files in `latest/` are always the current state, they are rewritten when the text changed. The history is in the versioned `world_<date>.json` files, which hold the same texts. A field that is empty gets no file.
+- a new `world_<date>.json` is only written when something changed. These do not count as a change: the world's `updateDate` (it changes whenever anything in the world is edited) and the statistics (`countFollowers`, `countComments`, `countArticles`, `countArticleLikes`, `countMaps`, `countTimelines`) and the page view counter `views`. The file keeps them, it just does not get a new version because of them alone.
 - the files are compared as bytes. The CSS of a world can have Windows line endings (`\r\n`), and they are kept as they are.
-- the API has no separate "meta" files of the world. What the world has of that kind is in the one JSON: `jsonMetadata`
-  (internal settings of the world, as JSON text), `metaTitle` and `metaDescription` (the texts for search engines).
+- the API has no separate "meta" files of the world. What the world has of that kind is in the one JSON: `jsonMetadata` (internal settings of the world, as JSON text), `metaTitle` and `metaDescription` (the texts for search engines).
 
 
 ## 9) Find Articles
@@ -1024,8 +935,7 @@ Parameters:
 
 # Tests
 
-`tests/` holds a fake World Anvil API, so the scripts can be tested offline
-without an auth token. Run all tests, with a summary (about 20 seconds):
+`tests/` holds a fake World Anvil API, so the scripts can be tested offline without an auth token. Run all tests, with a summary (about 20 seconds):
 
 ```bash
 ./tests/run-all.sh
@@ -1058,85 +968,42 @@ See [tests/README.md](tests/README.md).
 
 What changed in these scripts, most recent first. Useful when you update your own scripts or cron jobs.
 
-- **Fixed: `tagmgr.py` crashed on every start** (`NameError: datetime`): it used `datetime` without importing it. `tests/test-tagmgr.sh` runs all its
-  commands (stats, tags, articles, add, replace, remove, dry-run, chained changes). `tests/test-names.sh` looks for names that a script uses but
-  never defines or imports, in all scripts.
-- **Removed: the cookie files** (`cookies.json` and `cookies-<settings name>.json`). WA and Cloudflare never set a cookie for API calls (checked
-  directly and through the proxy: no `Set-Cookie` header), so the files always held `{}`. The scripts no longer load or save cookies. You can
-  delete old `cookies*.json` files.
-- **Renamed: the folder of the article backups is `articles/` now, it was `json/`.** The name `json` looked like work data, but it is
-  the backup of the articles. Rename an existing folder: `mv <backup folder>/json <backup folder>/articles`. If you do not, `backup-articles.py`
-  finds no articles and downloads all of them again. `find.py`, `extract.py`, `prepare.py` and `tagmgr.py` read `articles/` too.
-- **New: `backup_folder` and `work_folder` settings.** The working data of the article flow (`edit`, `deploy`, `text-export`) can live in a
-  folder of its own, apart from the backups. Both are exact folders. The older setting `root_folder` (the folder that holds the folder of
-  the world, so `root_folder = ~/data` means `backup_folder = ~/data/<world_name>`) still works, but it is not in the template any more;
-  `backup_folder` wins if both are set. Without `work_folder` nothing changes. `extract.py`
-  built the text-export path from the backup folder, it uses the text-export folder now. `backup-articles.py` creates the backup folder as well.
-- **Moved: all files of the former `backup/` folder are now in the repo root.** `backup/` held 50 of the 53 files, and it also held the article
-  tools, so the name was wrong. Old paths like `.../wa-tools/backup/find.py` must be changed to `.../wa-tools/find.py`.
-  The lint settings `.pylintrc` and `.ruff.toml` are in git now (so the same rules apply on every machine).
-- **Fixed: `prepare.py` ignored `root_folder`.** It looked for the edited files and the downloaded JSON in `<script folder>/<world_name>/`
-  and wrote the deploy payload there, while `extract.py` and `deploy.py` use `<root_folder>/<world_name>/`. It now uses `root_folder`
-  like all other scripts. `tests/test-prepare.sh` covers it.
-- **Changed: without a backup folder the data goes to `data/<world_name>/`** next to the scripts (git ignores it), no longer into a
-  `<world_name>/` folder between the scripts.
-- **New: `backup-world.py`** for the world itself (`GET /world`): settings, descriptions, `displayCss`, `displayPanelCss`,
-  `descriptionParsed`, `jsonMetadata`.
-- **Fixed: markers were saved again after every edit on their map.** Every marker carries a copy of its map, and the update date of that copy changes
-  whenever anything on the map is edited. The first fix only ignored the copy of the world. Now the update date of **any** nested copy is ignored,
-  only the entity's own update date counts. In the data of the first runs this had made 5,676 files for 1,442 markers (4,234 of the version
-  pairs differed only in the copy of the world or of the map).
-- **Fixed: a changed entity could overwrite an older backup file.** The file name has the entity's `updateDate`. If the content
-  changed but the date did not, the new version got the same name as the old one and replaced it. It is now named by the time of
-  the run instead, and the old file stays.
-- **New: `backup-images.py`** for the metadata of the images. It does nothing without `--max N` or `--all`, because a world can have
-  thousands of images. `fetch_all_pages` and `backup_children` got a `max_items` option for it.
+- **Fixed: `tagmgr.py` crashed on every start** (`NameError: datetime`): it used `datetime` without importing it. `tests/test-tagmgr.sh` runs all its commands (stats, tags, articles, add, replace, remove, dry-run, chained changes). `tests/test-names.sh` looks for names that a script uses but never defines or imports, in all scripts.
+- **Removed: the cookie files** (`cookies.json` and `cookies-<settings name>.json`). WA and Cloudflare never set a cookie for API calls (checked directly and through the proxy: no `Set-Cookie` header), so the files always held `{}`. The scripts no longer load or save cookies. You can delete old `cookies*.json` files.
+- **Renamed: the folder of the article backups is `articles/` now, it was `json/`.** The name `json` looked like work data, but it is the backup of the articles. Rename an existing folder: `mv <backup folder>/json <backup folder>/articles`. If you do not, `backup-articles.py` finds no articles and downloads all of them again. `find.py`, `extract.py`, `prepare.py` and `tagmgr.py` read `articles/` too.
+- **New: `backup_folder` and `work_folder` settings.** The working data of the article flow (`edit`, `deploy`, `text-export`) can live in a folder of its own, apart from the backups. Both are exact folders. The older setting `root_folder` (the folder that holds the folder of the world, so `root_folder = ~/data` means `backup_folder = ~/data/<world_name>`) still works, but it is not in the template any more; `backup_folder` wins if both are set. Without `work_folder` nothing changes. `extract.py` built the text-export path from the backup folder, it uses the text-export folder now. `backup-articles.py` creates the backup folder as well.
+- **Moved: all files of the former `backup/` folder are now in the repo root.** `backup/` held 50 of the 53 files, and it also held the article tools, so the name was wrong. Old paths like `.../wa-tools/backup/find.py` must be changed to `.../wa-tools/find.py`. The lint settings `.pylintrc` and `.ruff.toml` are in git now (so the same rules apply on every machine).
+- **Fixed: `prepare.py` ignored `root_folder`.** It looked for the edited files and the downloaded JSON in `<script folder>/<world_name>/` and wrote the deploy payload there, while `extract.py` and `deploy.py` use `<root_folder>/<world_name>/`. It now uses `root_folder` like all other scripts. `tests/test-prepare.sh` covers it.
+- **Changed: without a backup folder the data goes to `data/<world_name>/`** next to the scripts (git ignores it), no longer into a `<world_name>/` folder between the scripts.
+- **New: `backup-world.py`** for the world itself (`GET /world`): settings, descriptions, `displayCss`, `displayPanelCss`, `descriptionParsed`, `jsonMetadata`.
+- **Fixed: markers were saved again after every edit on their map.** Every marker carries a copy of its map, and the update date of that copy changes whenever anything on the map is edited. The first fix only ignored the copy of the world. Now the update date of **any** nested copy is ignored, only the entity's own update date counts. In the data of the first runs this had made 5,676 files for 1,442 markers (4,234 of the version pairs differed only in the copy of the world or of the map).
+- **Fixed: a changed entity could overwrite an older backup file.** The file name has the entity's `updateDate`. If the content changed but the date did not, the new version got the same name as the old one and replaced it. It is now named by the time of the run instead, and the old file stays.
+- **New: `backup-images.py`** for the metadata of the images. It does nothing without `--max N` or `--all`, because a world can have thousands of images. `fetch_all_pages` and `backup_children` got a `max_items` option for it.
 - **New: categories and subscriber groups** in `backup-misc.py` (`--type categories`, `--type subscribergroups`).
 - **Fixed: markers of maps with a denied marker list were not backed up** (see the maps notes).
-- **Security: names from the API can no longer decide where a file is written.** A title, slug, id or date like `../../etc/x` is cleaned before it
-  becomes part of a path, and a last check refuses to write a file that would leave its folder. Invisible characters, leading dots (hidden files),
-  Windows device names and very long names are handled. See [File names and safety](#file-names-and-safety). `backup-articles.py` and
-  `extract.py` had used the slug as it was, and `backup-articles.py` used `with_suffix()`, which cuts a name at its last dot.
-- **Fixed: a slash in a title cut the file name.** Everything before the last `/` was lost: `Action / Feat` was saved as `Feat`, and a marker
-  `bow ("/baʊ/") - front part of the ship` as `) - front part of the ship`. Now the slash becomes `-`. 24 saved files of 21 entities (14 block templates,
-  1 history event, 6 map items) were renamed to the right names, so no duplicates appear; the other names did not change.
-- **New: tests run on GitHub on every push** (`.github/workflows/tests.yml`), with a badge at the top of this README. `tests/run-all.sh` runs all
-  tests and prints a summary. `requirements.txt` has the one package that the scripts need (`requests`); the README had also listed
-  `beautifulsoup4` and `lxml`, which no script uses.
-- **Faster: images, categories and secrets are not read again when they did not change.** Their lists have an `updateDate` that is the one of
-  the single read (checked on 3,657 images, 96 categories, 10 secrets). A repeated `backup-images.py --all` takes 1 minute instead of 62, categories and
-  secrets 1 second instead of 105. `--full` (also in `backup-all.py`) reads everything again. Types without dates in their lists are always read.
+- **Security: names from the API can no longer decide where a file is written.** A title, slug, id or date like `../../etc/x` is cleaned before it becomes part of a path, and a last check refuses to write a file that would leave its folder. Invisible characters, leading dots (hidden files), Windows device names and very long names are handled. See [File names and safety](#file-names-and-safety). `backup-articles.py` and `extract.py` had used the slug as it was, and `backup-articles.py` used `with_suffix()`, which cuts a name at its last dot.
+- **Fixed: a slash in a title cut the file name.** Everything before the last `/` was lost: `Action / Feat` was saved as `Feat`, and a marker `bow ("/baʊ/") - front part of the ship` as `) - front part of the ship`. Now the slash becomes `-`. 24 saved files of 21 entities (14 block templates, 1 history event, 6 map items) were renamed to the right names, so no duplicates appear; the other names did not change.
+- **New: tests run on GitHub on every push** (`.github/workflows/tests.yml`), with a badge at the top of this README. `tests/run-all.sh` runs all tests and prints a summary. `requirements.txt` has the one package that the scripts need (`requests`); the README had also listed `beautifulsoup4` and `lxml`, which no script uses.
+- **Faster: images, categories and secrets are not read again when they did not change.** Their lists have an `updateDate` that is the one of the single read (checked on 3,657 images, 96 categories, 10 secrets). A repeated `backup-images.py --all` takes 1 minute instead of 62, categories and secrets 1 second instead of 105. `--full` (also in `backup-all.py`) reads everything again. Types without dates in their lists are always read.
 - **New: `backup-all.py`** runs all the backup scripts one after the other and prints a summary. See [Run all backups](#run-all-backups).
-- **New: interactive tables, campaigns, org charts and calendars** in `backup-misc.py`. They are not in the published API spec (the tables come from an
-  unofficial spec, the other three were found by trying names). A calendar has an integer id, an org chart has no chart data, the children of a
-  campaign can not be read on their own.
-- **New: `--parts` and `--template` for the block templates** (`backup-misc.py`). `--parts` reads every part of the templates, `--template` picks one
-  template. `BackupRun.backup_children` got the options `pick` and `on_read` for it.
-- **New: block templates** in `backup-misc.py` (`--type blocktemplates`). `BackupRun.user_id()` reads the user id for the lists that
-  belong to the user (the notebook backup uses it too).
+- **New: interactive tables, campaigns, org charts and calendars** in `backup-misc.py`. They are not in the published API spec (the tables come from an unofficial spec, the other three were found by trying names). A calendar has an integer id, an org chart has no chart data, the children of a campaign can not be read on their own.
+- **New: `--parts` and `--template` for the block templates** (`backup-misc.py`). `--parts` reads every part of the templates, `--template` picks one template. `BackupRun.backup_children` got the options `pick` and `on_read` for it.
+- **New: block templates** in `backup-misc.py` (`--type blocktemplates`). `BackupRun.user_id()` reads the user id for the lists that belong to the user (the notebook backup uses it too).
 - **New: block folders and blocks** in `backup-misc.py` (`--type blocks`). The shared code now accepts integer ids.
 - **New: `backup-misc.py`** for canvases, secrets, variable collections and variables.
 - **New: `backup-timelines.py`** for timelines and histories (events).
-- **New: `backup-notebooks.py`** for notebooks, sections and notes. It uses `POST /user/notebooks`, because
-  `POST /world/notebooks` does not work.
+- **New: `backup-notebooks.py`** for notebooks, sections and notes. It uses `POST /user/notebooks`, because `POST /world/notebooks` does not work.
 - **New: `backup-manuscripts.py`** for manuscripts with versions, parts, beats, stats, plots, labels and tags.
-- **Renamed: `backup-full.py` is now `backup-articles.py`** (and `backup-full.cmd` is `backup-articles.cmd`).
-  Change any script or cron job that calls the old name.
-- **Fixed: the article backup lost articles.** It stepped through the article list by the page size, and skipped entries when
-  the API answered with a short page. It now uses the same list reading as the other backups. It also creates the
-  `articles/` folder if it is missing, and it follows `rate_limit_calls` and `rate_limit_seconds` from `settings.cfg`.
-- **Fixed: no new version for a change elsewhere in the world** (all backups except the article backup). Every entity carries a
-  copy of its world, and `world.updateDate` in it changes whenever anything in the world is edited. That field is ignored
-  when the script decides if an entity changed. The saved file still has the full data.
-- **Shared code:** `wa_common.py` has the code that the backups share (rate limit, paging, versioned saving, file names,
-  the `BackupRun` class for list-then-read-each).
+- **Renamed: `backup-full.py` is now `backup-articles.py`** (and `backup-full.cmd` is `backup-articles.cmd`). Change any script or cron job that calls the old name.
+- **Fixed: the article backup lost articles.** It stepped through the article list by the page size, and skipped entries when the API answered with a short page. It now uses the same list reading as the other backups. It also creates the `articles/` folder if it is missing, and it follows `rate_limit_calls` and `rate_limit_seconds` from `settings.cfg`.
+- **Fixed: no new version for a change elsewhere in the world** (all backups except the article backup). Every entity carries a copy of its world, and `world.updateDate` in it changes whenever anything in the world is edited. That field is ignored when the script decides if an entity changed. The saved file still has the full data.
+- **Shared code:** `wa_common.py` has the code that the backups share (rate limit, paging, versioned saving, file names, the `BackupRun` class for list-then-read-each).
 - **Tests:** a fake World Anvil API in `tests/`, and one smoke test per backup. See [Tests](#tests).
 - **New option `--settings <file>`** for all backups, to use another settings file (second world, or the test setup).
 
 # Known problems of the WA API
 
-The backups work around these. They are listed for the WA team in `api-docs/wa-api-issues.md` (the `api-docs/` folder is kept local,
-it is not in git).
+The backups work around these. They are listed for the WA team in `api-docs/wa-api-issues.md` (the `api-docs/` folder is kept local, it is not in git).
 
 | Endpoint | Problem | What the backup does |
 |---|---|---|
