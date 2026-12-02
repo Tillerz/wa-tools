@@ -55,6 +55,12 @@ WORLD_LISTS = {
     "world/campaigns": "campaigns",
     "world/orgcharts": "orgcharts",
     "world/calendars": "calendars",
+    "world/boards": "boards",
+    "world/boardposts": "boardposts",
+    "user/generators": "generators",
+    "user/routers": "routers",
+    "user/templates": "generator_templates",
+    "user/custom_article_templates": "custom_article_templates",
 }
 WORLD_READS = {
     "canvas": "canvases",
@@ -69,8 +75,15 @@ WORLD_READS = {
     "campaign": "campaigns",
     "orgchart": "orgcharts",
     "calendar": "calendars",
+    "board": "boards",
+    "boardpost": "boardposts",
+    "generator": "generators",
+    "router": "routers",
+    "template": "generator_templates",
+    "custom_article_template": "custom_article_templates",
+    "folder": "folders",
 }
-LIST_KEYS = ("maps", "articles", "manuscripts", "notebooks", "timelines", "histories",
+LIST_KEYS = ("maps", "articles", "manuscripts", "notebooks", "timelines", "histories", "folders",
              *WORLD_LISTS.values())
 # Single reads: path -> fixture key to look the entity up in.
 CHILD_READS = {
@@ -227,6 +240,9 @@ def make_handler(data, options):
                 entries = data["timelines"]
             elif path == "world/histories":
                 entries = data["histories"]
+            elif path == "world/folders":
+                # like the real API: only the folders of the entityType in the body, and no check of the value
+                entries = [f for f in data["folders"] if f.get("entityType") == body.get("entityType")]
             elif path in WORLD_LISTS:
                 entries = data[WORLD_LISTS[path]]
             elif path in CHILD_LISTS:

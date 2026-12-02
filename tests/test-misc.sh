@@ -101,6 +101,23 @@ check "1 subscriber group saved" 1 "$(find "$BASE/subscribergroups" -maxdepth 1 
 check "subscriber group keeps its subscribers" 1 "$(grep -l 'player one' "$BASE"/subscribergroups/GM_* | wc -l)"
 check "403 for a subscriber group was reported" 1 "$(echo "$run1" | grep -c 'subscribergroups: all_subscribergroups Locked_grp00000 failed')"
 
+# boards, board posts, random generators, routers, templates, custom article templates
+check "board saved" 1 "$(count "$BASE/boards" 'Table talk_bd111111_*.json')"
+check "board post saved with its content (single read)" 1 "$(grep -l 'first post' "$BASE"/boardposts/Welcome_* | wc -l)"
+check "2 generators saved, same title kept apart" 2 "$(count "$BASE/generators" 'Tavern names_*.json')"
+check "generator keeps its configuration" 1 "$(grep -l 'parts.*5' "$BASE"/generators/Tavern* | wc -l)"
+check "router saved" 1 "$(count "$BASE/routers" 'Pick a tavern_*.json')"
+check "generator template saved" 1 "$(count "$BASE/generator_templates" 'Inn sign_*.json')"
+check "custom article template saved" 1 "$(grep -l 'sidebar goes here' "$BASE"/custom_article_templates/Character* | wc -l)"
+
+# folders: apart from everything else, one subfolder per entityType, entityTypes without folders leave nothing
+check "image folder list saved" 1 "$(count "$BASE/folders" 'all_folders_Image_*.json')"
+check "2 image folders saved" 2 "$(find "$BASE/folders/Image" -type f | wc -l)"
+check "the parent of a folder is kept" 1 "$(grep -l '"parent": "f1111111-0000-0000-0000-000000000001"' "$BASE"/folders/Image/Elves_* | wc -l)"
+check "same title in another entityType: own subfolder" 1 "$(count "$BASE/folders/Block" 'Characters_*.json')"
+check "no folders of an entityType: no list, no subfolder" 0 "$(ls -d "$BASE"/folders/Article "$BASE"/folders/all_folders_Article_* 2>/dev/null | wc -l)"
+check "folders do not touch the other backups" 0 "$(ls -d "$BASE"/articles "$BASE"/images 2>/dev/null | wc -l)"
+
 echo "--- run 2 (nothing changed, so nothing may be written) --------"
 run2=$(python3 backup-misc.py --settings tests/settings-test.cfg)
 check "files written on run 2" "Wrote 0 files" "$(echo "$run2" | grep -o 'Wrote 0 files')"

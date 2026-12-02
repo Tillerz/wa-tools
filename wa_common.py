@@ -150,6 +150,13 @@ def world_paths(world_name, root_folder=None, work_folder=None, backup_folder=No
         "orgcharts": root / "orgcharts",
         "calendars": root / "calendars",
         "histories": root / "histories",
+        "boards": root / "boards",
+        "boardposts": root / "boardposts",
+        "generators": root / "generators",
+        "routers": root / "routers",
+        "generator_templates": root / "generator_templates",
+        "custom_article_templates": root / "custom_article_templates",
+        "folders": root / "folders",
     }
 
 
@@ -246,9 +253,10 @@ def fetch_entity_list_page(
     granularity=2,
     limit=50,
     offset=0,
+    extra_body=None,
 ):
     endpoint = api_url + path + "?id=" + quote(str(entity_id), safe="") + "&granularity=" + str(granularity)
-    payload = {"limit": limit, "offset": offset}
+    payload = {**(extra_body or {}), "limit": limit, "offset": offset}
     response = session.post(endpoint, json=payload, headers=request_headers)
     response.raise_for_status()
     return response.json()
@@ -372,7 +380,7 @@ def entities_of(jdata):
 
 
 def fetch_all_pages(limiter, session, api_url, path, entity_id, request_headers, granularity=2,
-                    max_items=None):
+                    max_items=None, extra_body=None):
     """Read a list endpoint page by page.
 
     The API can answer with fewer entries than the requested limit and still have
@@ -384,6 +392,7 @@ def fetch_all_pages(limiter, session, api_url, path, entity_id, request_headers,
 
     With max_items, the loop stops as soon as that many entries are read, and asks for no
     more than it needs. Use it to try a list on a world with a lot of entries.
+    With extra_body, these fields go into the body of every call (the folder list needs entityType).
     """
     items = []
     seen = set()
@@ -399,6 +408,7 @@ def fetch_all_pages(limiter, session, api_url, path, entity_id, request_headers,
             granularity=granularity,
             limit=PAGESIZE if not max_items else min(PAGESIZE, max_items - len(items)),
             offset=offset,
+            extra_body=extra_body,
         )
         page = entities_of(jdata)
         if not page:
@@ -496,17 +506,17 @@ class BackupRun:
             self.detail_calls += 1
         return data
 
-    def listing(self, label, path, parent_id, max_items=None):
+    def listing(self, label, path, parent_id, max_items=None, extra_body=None):
         """POST one list endpoint, all pages. On an API error: warn, return None.
         None is not the same as an empty list: a failed call must not be saved as
         "this entity has no children"."""
         return safe_fetch(label, None, lambda: fetch_all_pages(
             self.limiter, self.session, self.api_url, path, parent_id,
-            self.request_headers, self.granularity, max_items))
+            self.request_headers, self.granularity, max_items, extra_body))
 
     def backup_children(self, label, list_path, read_path, parent_id, folder, list_name,
                         skip_if_empty=False, children_folder=None, max_items=None, pick=None, on_read=None,
-                        skip_unchanged=False):
+                        skip_unchanged=False, list_body=None):
         """Save the list of the children of one entity, and every child itself.
 
         The list entries are thin: a part or a note in a list has little or no content,
@@ -522,10 +532,11 @@ class BackupRun:
         <name>_<that date>.json is saved already. Use it only for types whose list entries have an
         updateDate that is the same as the one of the single read (checked for images, categories, secrets).
         An entity that changes without a new updateDate is not noticed then; a run without it finds it.
+        With list_body, fields that go into the body of the list call (the folders need entityType).
         With skip_if_empty, an empty list that was never saved before is not written
         and not printed (used for the beats: most parts have none).
         Returns [(list entry, file base name)], for the caller to go on with."""
-        entries = self.listing(f"{label}: {list_name} list", list_path, parent_id, max_items)
+        entries = self.listing(f"{label}: {list_name} list", list_path, parent_id, max_items, list_body)
         if entries is None:
             return []
         if entries or not skip_if_empty or newest_version(folder, list_name):

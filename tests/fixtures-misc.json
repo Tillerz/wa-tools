@@ -359,5 +359,123 @@
         "days": 360
       }
     }
+  ],
+  "boards": [
+    {
+      "id": "bd111111-0000-0000-0000-000000000001",
+      "title": "Table talk",
+      "slug": null,
+      "state": null,
+      "entityClass": "Board",
+      "updateDate": null,
+      "folderId": "-1",
+      "boardType": "forum"
+    }
+  ],
+  "boardposts": [
+    {
+      "id": "bp111111-0000-0000-0000-000000000001",
+      "title": "Welcome",
+      "slug": null,
+      "state": null,
+      "entityClass": "Boardpost",
+      "updateDate": null,
+      "folderId": "-1",
+      "contents": "first post"
+    }
+  ],
+  "generators": [
+    {
+      "id": "ge111111-0000-0000-0000-000000000001",
+      "title": "Tavern names",
+      "slug": null,
+      "state": null,
+      "entityClass": "Generator",
+      "updateDate": null,
+      "folderId": "-1",
+      "configuration": "{\"parts\": 3}"
+    },
+    {
+      "id": "ge111111-0000-0000-0000-000000000002",
+      "title": "Tavern names",
+      "slug": null,
+      "state": null,
+      "entityClass": "Generator",
+      "updateDate": null,
+      "folderId": "-1",
+      "configuration": "{\"parts\": 5}"
+    }
+  ],
+  "routers": [
+    {
+      "id": "ro111111-0000-0000-0000-000000000001",
+      "title": "Pick a tavern",
+      "slug": null,
+      "state": null,
+      "entityClass": "Router",
+      "updateDate": null,
+      "folderId": "-1",
+      "configuration": "route one"
+    }
+  ],
+  "generator_templates": [
+    {
+      "id": "te111111-0000-0000-0000-000000000001",
+      "title": "Inn sign",
+      "slug": null,
+      "state": null,
+      "entityClass": "Template",
+      "updateDate": null,
+      "folderId": "-1",
+      "notes": "swinging sign"
+    }
+  ],
+  "custom_article_templates": [
+    {
+      "id": "ca222222-0000-0000-0000-000000000001",
+      "title": "Character (New)",
+      "slug": null,
+      "state": null,
+      "entityClass": "CustomArticleTemplate",
+      "updateDate": null,
+      "folderId": "-1",
+      "content": "sidebar goes here"
+    }
+  ],
+  "folders": [
+    {
+      "id": "f1111111-0000-0000-0000-000000000001",
+      "title": "Characters",
+      "slug": null,
+      "state": null,
+      "entityClass": "Folder",
+      "updateDate": null,
+      "folderId": "-1",
+      "entityType": "Image",
+      "parent": "-1"
+    },
+    {
+      "id": "f1111111-0000-0000-0000-000000000002",
+      "title": "Elves",
+      "slug": null,
+      "state": null,
+      "entityClass": "Folder",
+      "updateDate": null,
+      "folderId": "f1111111-0000-0000-0000-000000000001",
+      "entityType": "Image",
+      "parent": "f1111111-0000-0000-0000-000000000001"
+    },
+    {
+      "id": "f1111111-0000-0000-0000-000000000003",
+      "title": "Characters",
+      "slug": null,
+      "state": null,
+      "entityClass": "Folder",
+      "updateDate": null,
+      "folderId": "-1",
+      "entityType": "Block",
+      "parent": "-1",
+      "description": "stat blocks"
+    }
   ]
 }

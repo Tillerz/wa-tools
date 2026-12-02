@@ -42,7 +42,7 @@ Run them one by one, or all at once with `backup-all.py` (see [Run all backups](
 | `backup-timelines.py` | timelines, histories (events) | `<world>/timelines/`, `<world>/histories/` | [section 5](#5-full-timeline-backup) |
 | `backup-world.py` | the world itself: settings, descriptions, CSS, `jsonMetadata` | `<world>/world/` | [section 8](#8-world-backup) |
 | `backup-images.py` | image metadata (not the image files). Needs `--max N` or `--all` | `<world>/images/` | [section 7](#7-image-metadata-backup) |
-| `backup-misc.py` | canvases, secrets, categories, subscriber groups, interactive tables, campaigns, org charts, calendars, variable collections, variables, block folders, blocks, block templates | `<world>/canvases/`, `secrets/`, `categories/`, `subscribergroups/`, `interactive_tables/`, `campaigns/`, `orgcharts/`, `calendars/`, `variables/`, `blocks/`, `blocktemplates/` | [section 6](#6-misc-backup-canvases-secrets-variables) |
+| `backup-misc.py` | canvases, secrets, categories, subscriber groups, interactive tables, campaigns, org charts, calendars, variable collections, variables, block folders, blocks, block templates, boards, board posts, random generators, routers and templates, custom article templates, folders | `<world>/canvases/`, `secrets/`, `categories/`, `subscribergroups/`, `interactive_tables/`, `campaigns/`, `orgcharts/`, `calendars/`, `variables/`, `blocks/`, `blocktemplates/`, `boards/`, `boardposts/`, `generators/`, `routers/`, `generator_templates/`, `custom_article_templates/`, `folders/` | [section 6](#6-misc-backup-canvases-secrets-variables) |
 
 Not backed up on purpose: RPG systems and marker types. They are WA-wide catalogs, not your data. `POST /rpgsystems` returns 835 systems: in a scan of all of them, none has an author and none is editable by you. `POST /markertypes` returns 616 marker types (a sample of 30 had no owner either). The RPG system list ignores `limit` and `offset` (the spec has no paging for it).
 Not backed up: the image files themselves (the API cannot give them, `backup-images.py` saves the metadata and the `url`).
@@ -454,10 +454,21 @@ What is bundled in this script:
 | `orgcharts` | org charts: **the metadata only** | `POST /world/orgcharts`, then `GET /orgchart` for each | `<world_name>/orgcharts/` | 1 + number of org charts |
 | `calendars` | calendars, with their months | `POST /world/calendars`, then `GET /calendar` for each | `<world_name>/calendars/` | 1 + number of calendars |
 | `blocktemplates` | block templates (your own, the whole user, not tied to a world) | `POST /user/blocktemplates` (with the user id from `GET /identity`), then `GET /blocktemplate` for each | `<world_name>/blocktemplates/` | 2 + templates |
+| `boards` | boards | `POST /world/boards`, then `GET /board` for each | `<world_name>/boards/` | 1 + number of boards |
+| `boardposts` | board posts | `POST /world/boardposts`, then `GET /boardpost` for each | `<world_name>/boardposts/` | 1 + number of posts |
+| `generators` | random generators (your own, the whole user, not tied to a world) | `POST /user/generators` (user id from `GET /identity`), then `GET /generator` for each | `<world_name>/generators/` | 2 + generators |
+| `routers` | random generator routers (user) | `POST /user/routers`, then `GET /router` for each | `<world_name>/routers/` | 2 + routers |
+| `generator_templates` | random generator templates (user) | `POST /user/templates`, then `GET /template` for each | `<world_name>/generator_templates/` | 2 + templates |
+| `custom_article_templates` | custom article templates (user). The world list gives the same entries, so only the user list is read | `POST /user/custom_article_templates`, then `GET /custom_article_template` for each | `<world_name>/custom_article_templates/` | 2 + templates |
+| `folders` | the folders of the world, for 14 kinds of entity (`Article`, `Block`, `Image`, ...) | `POST /world/folders` once per kind (with `entityType` in the body), then `GET /folder` for each | `<world_name>/folders/<EntityType>/` | 14 + number of folders |
 | `blocks` | block folders, and the blocks in each folder | `POST /world/blockfolders`, `GET /blockfolder` for each, then `POST /blockfolder/blocks` and `GET /block` for each block | `<world_name>/blocks/` | 1 + folders x 2 + blocks |
 
 - `canvases`, `secrets`, `categories`, `subscribergroups` and `blocktemplates` are driven by a small table (`SIMPLE_TYPES` in the script). `variables` and `blocks` are driven by a
   second table (`NESTED_TYPES`), because their entries are one level below a parent (collection, block folder).
+- **folders are saved apart. No other backup is moved or changed.** The scripts that read the articles (`prepare`, `find`, `tagmgr`, `extract`) keep their flat `articles/` folder.
+  A folder record holds its parent in `folderId` (`-1` is the top) and its `entityType`. An article, image and so on holds the id of its folder in its own `folderId`. Together they give the whole tree.
+  The server does not check `entityType`, so a kind that has no folders gives an empty list. That writes nothing.
+- the boards, board posts, generators, routers, templates, custom article templates and folders come from the patched spec of another WA user (`worldanvil-boromir-spec-patched`). All of them were tested on the real API on 2026-12-02.
 - another type of one of these patterns needs one line in the table and a folder in `world_paths()` in `wa_common.py`.
 - the calls are sent one after the other, so the number of calls is the run time: with the default limit of 5 calls
   per 5 seconds, about 1 second per call.
@@ -470,7 +481,7 @@ usage: backup-misc.py [-h] [--type TYPE] [--parts] [--template TEMPLATE] [--full
 
 Parameters:
 
-- `--type <canvases|secrets|categories|subscribergroups|interactive_tables|campaigns|orgcharts|calendars|blocktemplates|variables|blocks>` back up this type only. Can be given several times. Default: all eleven (see the table above). The block templates are the slowest part of a full run (about 3 minutes for 183 templates).
+- `--type <canvases|secrets|categories|subscribergroups|interactive_tables|campaigns|orgcharts|calendars|boards|boardposts|generators|routers|generator_templates|custom_article_templates|blocktemplates|variables|blocks|folders>` back up this type only. Can be given several times. Default: all of them (see the table above). The block templates are the slowest part of a full run (about 3 minutes for 183 templates).
 - `--parts` block templates only: also read **every part** of every template with `GET /blocktemplatepart`. This is **slow** (one call per part, about 28,000 parts for 183 templates, about 8 hours), so use it together with `--template`.
 - `--template <id or title>` block templates only: read only this one template. A part of the title is enough, as long as it matches only one template; if it matches several, the script lists them and stops. It implies `--type blocktemplates`. The list of all templates is still saved. An id is a number, for example `2652`.
 - `--full` read every entry again. Without it, **categories and secrets** are not read again when the date in the list is the one of the saved file (checked on all 96 categories and 10 secrets: the date in the list is always the date of the single read). The other types have no dates in their lists, so they are always read. An entity that changes without a new date is not noticed in a run without `--full`.
